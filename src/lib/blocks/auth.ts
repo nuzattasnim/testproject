@@ -44,6 +44,12 @@ function getAccessToken(): string | undefined {
   return undefined;
 }
 
+// Read-only view of the cached bearer token, for the Profile page's
+// "Copy access token" button. Undefined in the default cookie flow.
+export function peekAccessToken(): string | undefined {
+  return getAccessToken();
+}
+
 // Never written to storage by this app, deliberately: a refresh token is
 // long-lived, and anything readable from JS is readable by an XSS payload.
 // The access token is short-lived, so that one is persisted to keep a

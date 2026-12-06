@@ -9,6 +9,7 @@ import { JsonPanel } from "../../shared/ui/JsonPanel";
 import { PageHeader } from "../../shared/ui/PageHeader";
 import { Skeleton } from "../../shared/ui/Skeleton";
 import { StatusPill } from "../../shared/ui/StatusPill";
+import { AccessTokenActions } from "./AccessTokenActions";
 import { useCurrentUser, userDisplayName, userInitials } from "./useCurrentUser";
 
 export function ProfilePage() {
@@ -54,6 +55,8 @@ export function ProfilePage() {
         <DetailCard icon={<ShieldCheck size={16} />} label="Tenant id (x-blocks-key)" value={blocksConfig.xBlocksKey} />
         <DetailCard icon={<Clock size={16} />} label="Session expires" value={expiresAt?.toLocaleString()} />
       </div>
+
+      <AccessTokenActions />
 
       <div className="panel">
         <div className="panel-title"><ShieldCheck size={16} /><span>Roles</span></div>

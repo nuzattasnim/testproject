@@ -1,6 +1,6 @@
 import react from "@vitejs/plugin-react";
 import fs from "node:fs";
-import { defineConfig, loadEnv } from "vite";
+import { defineConfig, loadEnv, type Plugin } from "vite";
 
 // VITE_BLOCKS_DEV_HOST: set this in .env to your project's real domain
 // (from Project/Gets -> applications[].domain) to test OIDC login locally
@@ -19,7 +19,7 @@ export default defineConfig(({ mode }) => {
     : undefined;
 
   return {
-    plugins: [react()],
+    plugins: [react(), sessionTokenDevRoute()],
     server: {
       // Vite blocks unrecognized Host headers by default (DNS-rebinding
       // protection) -- without this, a custom domain 404s with "Blocked
@@ -33,3 +33,30 @@ export default defineConfig(({ mode }) => {
     }
   };
 });
+
+// Dev-server twin of nginx.conf's /session-token route: returns the
+// host-named session cookie so "Copy access token" works under `npm run dev`.
+function sessionTokenDevRoute(): Plugin {
+  return {
+    name: "session-token-dev-route",
+    configureServer(server) {
+      server.middlewares.use("/session-token", (req, res) => {
+        res.setHeader("Cache-Control", "no-store");
+        if (req.method !== "GET") {
+          res.statusCode = 405;
+          res.end();
+          return;
+        }
+        const host = (req.headers.host ?? "").split(":")[0] ?? "";
+        const token = (req.headers.cookie || "")
+          .split(";")
+          .map((part) => part.trim())
+          .find((part) => part.startsWith(`${host}=`))
+          ?.slice(host.length + 1);
+        res.statusCode = token ? 200 : 204;
+        res.setHeader("Content-Type", "text/plain");
+        res.end(token ?? "");
+      });
+    }
+  };
+}

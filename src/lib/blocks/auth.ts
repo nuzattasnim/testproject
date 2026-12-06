@@ -65,6 +65,24 @@ function readSessionCookieToken(): string | undefined {
   return undefined;
 }
 
+// For the "Copy access token" button: an app-held token if there is one,
+// otherwise the httpOnly session cookie as echoed back by the app's own
+// server (nginx.conf / vite.config.ts serve GET /session-token).
+export async function fetchCopyableAccessToken(): Promise<string | undefined> {
+  const local = peekAccessToken();
+  if (local) return local;
+
+  try {
+    const response = await fetch("/session-token", { cache: "no-store", credentials: "same-origin" });
+    if (response.status !== 200) return undefined;
+    const token = (await response.text()).trim();
+    // An SPA fallback (route missing) would answer with index.html.
+    return token && !token.startsWith("<") ? token : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export type ManualRefreshResult =
   | { ok: true; token?: string }
   | { message: string; ok: false };
@@ -81,7 +99,7 @@ export async function refreshAccessTokenManually(): Promise<ManualRefreshResult>
     const data = await blocksClient.auth.refresh({});
     if (data.error) return { message: String(data.error_description || data.error), ok: false };
     adoptAuthResponse(data);
-    return { ok: true, token: peekAccessToken() };
+    return { ok: true, token: await fetchCopyableAccessToken() };
   } catch (error) {
     return { message: error instanceof Error ? error.message : "Refresh request failed.", ok: false };
   }

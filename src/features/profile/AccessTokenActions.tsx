@@ -1,7 +1,7 @@
 import { Copy, KeyRound, RotateCw } from "lucide-react";
 import { useState } from "react";
 import { useAuth } from "../../app/providers/AuthProvider";
-import { peekAccessToken, refreshAccessTokenManually } from "../../lib/blocks/auth";
+import { fetchCopyableAccessToken, refreshAccessTokenManually } from "../../lib/blocks/auth";
 import { ActionButton } from "../../shared/ui/ActionButton";
 import { Alert } from "../../shared/ui/Alert";
 
@@ -16,9 +16,9 @@ export function AccessTokenActions() {
   const [refreshing, setRefreshing] = useState(false);
 
   async function copyToken() {
-    const token = peekAccessToken();
+    const token = await fetchCopyableAccessToken();
     if (!token) {
-      setStatus({ message: "No access token is available to this page: the session cookie is httpOnly, so the browser hides it from page scripts.", tone: "warn" });
+      setStatus({ message: "No access token found: the app server did not receive a session cookie for this host.", tone: "warn" });
       return;
     }
     try {
@@ -40,7 +40,7 @@ export function AccessTokenActions() {
         setStatus({
           message: result.token
             ? "Access token refreshed."
-            : "Session refreshed by IAM. The new token is in an httpOnly cookie, so it can't be copied from this page.",
+            : "Session refreshed by IAM, but no new token could be read back.",
           tone: "info"
         });
       }

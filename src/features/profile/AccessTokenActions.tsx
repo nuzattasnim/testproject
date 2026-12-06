@@ -1,7 +1,7 @@
 import { Copy, KeyRound, RotateCw } from "lucide-react";
 import { useState } from "react";
 import { useAuth } from "../../app/providers/AuthProvider";
-import { forceRefreshAccessToken, peekAccessToken } from "../../lib/blocks/auth";
+import { peekAccessToken, refreshAccessTokenManually } from "../../lib/blocks/auth";
 import { ActionButton } from "../../shared/ui/ActionButton";
 import { Alert } from "../../shared/ui/Alert";
 
@@ -18,7 +18,7 @@ export function AccessTokenActions() {
   async function copyToken() {
     const token = peekAccessToken();
     if (!token) {
-      setStatus({ message: "No access token is available to this page: the session is held in an httpOnly cookie.", tone: "warn" });
+      setStatus({ message: "No access token is available to this page: the session cookie is httpOnly, so the browser hides it from page scripts.", tone: "warn" });
       return;
     }
     try {
@@ -32,11 +32,18 @@ export function AccessTokenActions() {
   async function refreshToken() {
     setRefreshing(true);
     try {
-      const token = await forceRefreshAccessToken();
+      const result = await refreshAccessTokenManually();
       await refreshSession();
-      setStatus(token
-        ? { message: "Access token refreshed.", tone: "info" }
-        : { message: "No refresh token is available to this page; the session cookie is managed by IAM.", tone: "warn" });
+      if (!result.ok) {
+        setStatus({ message: `Refresh failed: ${result.message}`, tone: "error" });
+      } else {
+        setStatus({
+          message: result.token
+            ? "Access token refreshed."
+            : "Session refreshed by IAM. The new token is in an httpOnly cookie, so it can't be copied from this page.",
+          tone: "info"
+        });
+      }
     } finally {
       setRefreshing(false);
     }

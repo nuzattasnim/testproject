@@ -47,7 +47,44 @@ function getAccessToken(): string | undefined {
 // Read-only view of the cached bearer token, for the Profile page's
 // "Copy access token" button. Undefined in the default cookie flow.
 export function peekAccessToken(): string | undefined {
-  return getAccessToken();
+  return getAccessToken() ?? readSessionCookieToken();
+}
+
+// IAM names the session cookie after the app's host. It is only readable
+// here when IAM did not mark it httpOnly; otherwise this returns undefined.
+function readSessionCookieToken(): string | undefined {
+  const host = window.location.hostname;
+  for (const part of document.cookie.split(";")) {
+    const separator = part.indexOf("=");
+    if (separator < 0) continue;
+    const name = decodeURIComponent(part.slice(0, separator).trim());
+    if (name !== host) continue;
+    const value = decodeURIComponent(part.slice(separator + 1).trim());
+    return value || undefined;
+  }
+  return undefined;
+}
+
+export type ManualRefreshResult =
+  | { ok: true; token?: string }
+  | { message: string; ok: false };
+
+// The "Refresh access token" button. Uses the app-held refresh token when
+// there is one; otherwise asks IAM's AuthController to refresh the cookie
+// session (it reads the refresh token from the cookie, as switch-org does)
+// and adopts any token it returns in the body.
+export async function refreshAccessTokenManually(): Promise<ManualRefreshResult> {
+  const viaRefreshToken = await forceRefreshAccessToken();
+  if (viaRefreshToken) return { ok: true, token: viaRefreshToken };
+
+  try {
+    const data = await blocksClient.auth.refresh({});
+    if (data.error) return { message: String(data.error_description || data.error), ok: false };
+    adoptAuthResponse(data);
+    return { ok: true, token: peekAccessToken() };
+  } catch (error) {
+    return { message: error instanceof Error ? error.message : "Refresh request failed.", ok: false };
+  }
 }
 
 // Never written to storage by this app, deliberately: a refresh token is
